@@ -1,0 +1,2949 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Window Capture Studio — 別ウインドウを画像・動画キャプチャー</title>
+  <meta name="description" content="インストール不要・完全ブラウザ完結で、開いている別のウインドウを静止画（PNG/WebP/JPEG）や動画（MP4/WebM）でキャプチャー・保存できるWebツール。" />
+  <meta property="og:title" content="Window Capture Studio — 別ウインドウを画像・動画キャプチャー" />
+  <meta property="og:description" content="ブラウザだけで別ウインドウをリアルタイムプレビューし、範囲指定・静止画撮影・クリップボードコピー・動画録画ができる無料ツール。データはすべてローカル処理。" />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#1d63ed" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d63ed'/%3E%3Crect x='6' y='8' width='20' height='13' rx='2.5' fill='none' stroke='%23ffffff' stroke-width='2.2'/%3E%3Cpath d='M12 25h8M16 21v4' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='14.5' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #eef1f6;
+      --stage-bg: #11141a;
+      --border: #dce1ea;
+      --border-strong: #c5cedc;
+      --text: #131720;
+      --text-muted: #596375;
+      --primary: #1d63ed;
+      --primary-hover: #1752c8;
+      --primary-fg: #ffffff;
+      --secondary: #e9edf5;
+      --secondary-hover: #dde3ee;
+      --secondary-fg: #182030;
+      --success: #15803d;
+      --success-soft: rgba(21, 128, 61, 0.12);
+      --warning: #b45309;
+      --warning-soft: rgba(180, 83, 9, 0.12);
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --danger-soft: rgba(220, 38, 38, 0.12);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+      --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.28);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: "Segoe UI", "Yu Gothic UI", "Hiragino Kaku Gothic ProN", "Meiryo", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "Consolas", monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0d1016;
+      --surface: #151a23;
+      --surface-subtle: #1c222e;
+      --stage-bg: #07090d;
+      --border: #252d3c;
+      --border-strong: #364156;
+      --text: #eef2f8;
+      --text-muted: #93a0b6;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-fg: #ffffff;
+      --secondary: #202736;
+      --secondary-hover: #2a3346;
+      --secondary-fg: #eef2f8;
+      --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.14);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, select, input {
+      font: inherit;
+      color: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+
+    /* Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .status-dot.is-live { background: var(--success); }
+    .status-dot.is-rec { background: var(--danger); animation: recPulse 1.15s ease-in-out infinite; }
+    .status-dot.is-paused { background: var(--warning); }
+
+    /* Context Banner */
+    .notice-banner {
+      border-bottom: 1px solid var(--border);
+      background: var(--warning-soft);
+    }
+
+    .notice-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.5px;
+    }
+
+    .notice-content {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .notice-icon {
+      color: var(--warning);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .notice-title {
+      margin: 0 0 2px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .notice-desc {
+      margin: 0;
+      color: var(--text-muted);
+    }
+
+    /* Main Grid */
+    .main-layout {
+      flex: 1;
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 356px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .stage-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .stream-meta {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease, transform 80ms ease;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-icon {
+      padding: 6px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--secondary);
+      border-color: var(--border);
+      color: var(--secondary-fg);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--secondary-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+      border-color: var(--danger-hover);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: transparent;
+      color: var(--text);
+    }
+
+    .btn-ghost-danger:hover:not(:disabled) {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    /* Recording Badge */
+    .rec-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--danger-soft);
+      border: 1px solid rgba(220, 38, 38, 0.35);
+      color: var(--danger);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+    }
+    .rec-dot.pulsing {
+      animation: recPulse 1.15s ease-in-out infinite;
+    }
+
+    .rec-size {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* Stage Viewport */
+    .stage-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: var(--stage-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .empty-state {
+      width: 100%;
+      height: 100%;
+      background: var(--surface-subtle);
+      color: var(--text);
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 14px;
+    }
+
+    .empty-icon-box {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .empty-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .empty-desc {
+      margin: 0;
+      max-width: 440px;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .shortcut-hint {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    #live-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Crop Overlay */
+    .crop-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+    }
+    .crop-layer.interactive {
+      cursor: crosshair;
+    }
+    .crop-layer.passthrough {
+      pointer-events: none;
+    }
+
+    .crop-box {
+      position: absolute;
+      border: 2px solid var(--primary);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.56);
+      pointer-events: none;
+    }
+
+    .crop-dims {
+      position: absolute;
+      top: -26px;
+      left: 0;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .crop-hint {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(15, 20, 28, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      font-size: 12px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* Countdown & Shutter */
+    .countdown-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(10, 14, 22, 0.62);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: #ffffff;
+    }
+
+    .countdown-number {
+      font-size: 64px;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .countdown-label {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .shutter-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      background: #ffffff;
+      pointer-events: none;
+    }
+
+    .shutter-flash {
+      animation: shutterFlash 260ms ease-out forwards;
+    }
+
+    /* Action Bar */
+    .action-bar {
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rec-btn-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+    .rec-btn-dot.is-square {
+      border-radius: 2px;
+    }
+
+    /* Settings */
+    .settings-toggle {
+      width: 100%;
+      padding: 12px 16px;
+      border: 0;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      cursor: default;
+    }
+
+    .settings-chevron {
+      display: none;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .settings-grid {
+      padding: 14px 16px 16px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .settings-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .settings-heading {
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .select-input {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .select-input:focus {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .check-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-label input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    /* Tip Bar */
+    .tip-bar {
+      padding: 12px 16px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .tip-bar strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Gallery Sidebar */
+    .gallery-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: var(--secondary);
+      color: var(--secondary-fg);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .filter-bar {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .filter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .filter-tab {
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+
+    .filter-tab:hover {
+      color: var(--text);
+      background: var(--surface-subtle);
+    }
+
+    .filter-tab.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .gallery-list {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 660px;
+      overflow-y: auto;
+    }
+
+    .gallery-empty {
+      padding: 40px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      line-height: 1.65;
+    }
+
+    .gallery-empty svg {
+      opacity: 0.55;
+      margin-bottom: 8px;
+    }
+
+    .capture-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      overflow: hidden;
+      transition: border-color 140ms ease;
+    }
+
+    .capture-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .capture-thumb-btn {
+      position: relative;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      padding: 0;
+      border: 0;
+      background: var(--stage-bg);
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .capture-thumb-btn img,
+    .capture-thumb-btn video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .thumb-badge {
+      position: absolute;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.74);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .thumb-badge.top-left { top: 8px; left: 8px; }
+    .thumb-badge.bottom-right { bottom: 8px; right: 8px; text-transform: none; }
+
+    .capture-meta-row {
+      padding: 9px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .capture-info {
+      min-width: 0;
+    }
+
+    .capture-name {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .capture-sub {
+      margin: 2px 0 0;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .capture-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(6, 10, 18, 0.76);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 960px;
+      max-height: 90vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .modal-meta {
+      margin: 2px 0 0;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal-body {
+      flex: 1;
+      background: var(--stage-bg);
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+    }
+
+    .modal-body img,
+    .modal-body video {
+      max-width: 100%;
+      max-height: 72vh;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    /* Footer */
+    .app-footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      margin-top: auto;
+    }
+
+    .footer-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: 360px;
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-md);
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+
+    .toast.is-success {
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .toast.is-error {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.84); }
+    }
+
+    @keyframes shutterFlash {
+      0% { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+
+    /* Audio Meter & Alert Bar */
+    .audio-meter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--success);
+    }
+
+    .audio-meter-pill.is-missing {
+      color: var(--warning);
+      border-color: rgba(180, 83, 9, 0.35);
+      background: var(--warning-soft);
+    }
+
+    .audio-meter-track {
+      width: 38px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+
+    .audio-meter-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--success);
+      transition: width 60ms linear;
+    }
+
+    .audio-alert-bar {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--warning-soft);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .audio-alert-text {
+      flex: 1 1 260px;
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .audio-alert-text strong {
+      color: var(--warning);
+    }
+
+    .audio-alert-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+      .gallery-list {
+        max-height: none;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .settings-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .settings-col-wide {
+        grid-column: span 2;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        padding: 0 14px;
+      }
+      .brand-sub,
+      .status-pill,
+      .hide-xs {
+        display: none;
+      }
+      .main-layout {
+        padding: 12px;
+        gap: 14px;
+      }
+      .settings-toggle {
+        cursor: pointer;
+      }
+      .settings-chevron {
+        display: inline;
+      }
+      .settings-grid {
+        grid-template-columns: 1fr;
+      }
+      .settings-col-wide {
+        grid-column: span 1;
+      }
+      .settings-grid.mobile-collapsed {
+        display: none;
+      }
+      .action-bar {
+        padding: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="14" rx="2"></rect>
+            <path d="M8 21h8"></path>
+            <path d="M12 18v3"></path>
+            <circle cx="12" cy="11" r="2.5"></circle>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">Window Capture Studio</h1>
+          <p class="brand-sub">別ウインドウの静止画撮影・動画録画（ブラウザ完結）</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="status-pill" class="status-pill">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-text">未接続</span>
+        </div>
+        <button id="btn-theme" type="button" class="btn btn-sm btn-secondary" title="ライト / ダークテーマを切替" aria-label="テーマ切替">
+          <svg id="theme-icon-sun" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span id="theme-label" class="hide-xs">ダーク</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Context Warning Banner -->
+  <div id="env-banner" class="notice-banner hidden" role="alert">
+    <div class="notice-inner">
+      <div class="notice-content">
+        <svg class="notice-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <div>
+          <p id="env-banner-title" class="notice-title">画面キャプチャーを利用できません</p>
+          <p id="env-banner-desc" class="notice-desc">HTTPS、localhost、またはローカルファイルとして Windows の Chrome / Edge で開いてください。</p>
+        </div>
+      </div>
+      <button id="btn-banner-close" type="button" class="btn btn-icon btn-ghost" aria-label="通知を閉じる">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="main-layout">
+
+    <!-- Left Column: Preview Stage + Settings -->
+    <section class="stage-column">
+
+      <!-- Live Stage Card -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-title">ライブプレビュー</span>
+            <span id="stream-meta" class="stream-meta hidden"></span>
+          </div>
+
+          <div class="header-tools">
+            <div id="audio-meter-pill" class="audio-meter-pill hidden" title="キャプチャー音声の入力状態">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <span id="audio-meter-label">音声</span>
+              <span id="audio-meter-track" class="audio-meter-track">
+                <span id="audio-meter-fill" class="audio-meter-fill"></span>
+              </span>
+            </div>
+
+            <div id="rec-badge" class="rec-badge hidden">
+              <span id="rec-dot-indicator" class="rec-dot pulsing"></span>
+              <span id="rec-timer">00:00.0</span>
+              <span id="rec-size" class="rec-size hide-xs">0.0 MB</span>
+            </div>
+
+            <button id="btn-crop-toggle" type="button" class="btn btn-sm" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"></path>
+                <path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"></path>
+              </svg>
+              <span id="crop-btn-label">範囲指定</span>
+            </button>
+
+            <button id="btn-crop-reset" type="button" class="btn btn-sm btn-ghost hidden">解除</button>
+          </div>
+        </div>
+
+        <!-- Stage Viewport -->
+        <div id="stage-container" class="stage-viewport">
+          <div id="empty-state" class="empty-state">
+            <div class="empty-icon-box" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                <path d="M8 21h8"></path>
+                <path d="M12 17v4"></path>
+                <path d="M9 10l2 2 4-4"></path>
+              </svg>
+            </div>
+            <h2 class="empty-title">キャプチャーするウインドウを選択</h2>
+            <p class="empty-desc">
+              ボタンを押すとブラウザのウインドウ選択ダイアログが開きます。別のアプリやウインドウを選ぶと、リアルタイムにプレビューしながら静止画撮影や動画録画ができます。
+            </p>
+            <button id="btn-select-window-hero" type="button" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="14" rx="2"></rect>
+                <path d="M8 21h8"></path>
+                <path d="M12 17v4"></path>
+              </svg>
+              ウインドウを選択して開始
+            </button>
+            <p class="shortcut-hint">
+              ショートカット: <kbd>S</kbd> 撮影 / <kbd>C</kbd> 撮影してコピー / <kbd>R</kbd> 録画開始・停止 / <kbd>P</kbd> 一時停止
+            </p>
+          </div>
+
+          <video id="live-video" class="hidden" autoplay muted playsinline></video>
+
+          <!-- Crop Layer -->
+          <div id="crop-layer" class="crop-layer hidden">
+            <div id="crop-box" class="crop-box hidden">
+              <span id="crop-dims-badge" class="crop-dims"></span>
+            </div>
+            <div id="crop-hint" class="crop-hint">ドラッグしてキャプチャー範囲を指定</div>
+          </div>
+
+          <!-- Countdown Overlay -->
+          <div id="countdown-overlay" class="countdown-overlay hidden">
+            <span id="countdown-number" class="countdown-number">3</span>
+            <span id="countdown-label" class="countdown-label">撮影準備中… 対象ウインドウを表示してください</span>
+            <button id="btn-cancel-countdown" type="button" class="btn btn-sm" style="margin-top: 8px; background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.28); color: #ffffff;">
+              キャンセル
+            </button>
+          </div>
+
+          <!-- Shutter Flash -->
+          <div id="shutter-overlay" class="shutter-overlay hidden"></div>
+        </div>
+
+        <!-- Missing Audio Guidance Bar -->
+        <div id="audio-alert-bar" class="audio-alert-bar hidden" role="status">
+          <div class="audio-alert-text">
+            <strong>音声トラックが取得されていません（映像のみ共有中）</strong><br />
+            ブラウザの選択ダイアログ下部にある<strong>「システム音声も共有する」/「タブの音声も共有する」</strong>をオンにしてください。お使いの環境で「ウインドウ」タブに音声スイッチが出ない場合は、<strong>「画面全体」タブ</strong>（システム音声オン）を選んでから本アプリの<strong>「範囲指定」</strong>で対象ウインドウだけ切り抜くと確実に音声付きで録画できます。
+          </div>
+          <div class="audio-alert-actions">
+            <button id="btn-reselect-audio" type="button" class="btn btn-sm btn-primary">音声付きで選び直す</button>
+            <button id="btn-dismiss-audio-alert" type="button" class="btn btn-sm btn-ghost" aria-label="閉じる">閉じる</button>
+          </div>
+        </div>
+
+        <!-- Primary Controls -->
+        <div class="action-bar">
+          <div class="action-group">
+            <button id="btn-select-window" type="button" class="btn btn-secondary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+                <path d="M7 20h10"></path>
+                <path d="M12 16v4"></path>
+              </svg>
+              <span id="select-window-label">ウインドウ選択</span>
+            </button>
+            <button id="btn-stop-source" type="button" class="btn" disabled>共有停止</button>
+          </div>
+
+          <div class="action-group">
+            <button id="btn-snap" type="button" class="btn" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+              <span>静止画を撮影</span>
+            </button>
+
+            <button id="btn-snap-copy" type="button" class="btn" disabled title="静止画を撮影してクリップボードにコピー (ショートカット: C)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span class="hide-xs">コピー</span>
+            </button>
+
+            <button id="btn-record" type="button" class="btn btn-primary" disabled>
+              <span id="btn-record-icon" class="rec-btn-dot"></span>
+              <span id="btn-record-label">録画開始</span>
+            </button>
+
+            <button id="btn-pause" type="button" class="btn btn-secondary hidden">
+              <span id="btn-pause-label">一時停止</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Capture Settings Card -->
+      <div class="card">
+        <button id="btn-settings-toggle" type="button" class="settings-toggle">
+          <span class="card-title-group">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span class="card-title">キャプチャー設定</span>
+          </span>
+          <span id="settings-chevron" class="settings-chevron">開く</span>
+        </button>
+
+        <div id="settings-body" class="settings-grid mobile-collapsed">
+          <div class="settings-col">
+            <h3 class="settings-heading">静止画設定</h3>
+            <label class="field">
+              <span class="field-label">画像フォーマット</span>
+              <select id="opt-img-format" class="select-input">
+                <option value="image/png" selected>PNG（無劣化・推奨）</option>
+                <option value="image/webp">WebP（高圧縮・高画質）</option>
+                <option value="image/jpeg">JPEG（軽量）</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">遅延シャッター（タイマー）</span>
+              <select id="opt-timer" class="select-input">
+                <option value="0" selected>なし（即時）</option>
+                <option value="3">3秒後（別ウインドウ操作向け）</option>
+                <option value="5">5秒後</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="settings-col">
+            <h3 class="settings-heading">動画設定</h3>
+            <label class="field">
+              <span class="field-label">動画フォーマット</span>
+              <select id="opt-vid-format" class="select-input"></select>
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">FPS</span>
+                <select id="opt-fps" class="select-input">
+                  <option value="30">30 fps</option>
+                  <option value="60" selected>60 fps</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">画質</span>
+                <select id="opt-bitrate" class="select-input">
+                  <option value="4000000">標準 (4M)</option>
+                  <option value="8000000" selected>高画質 (8M)</option>
+                  <option value="16000000">最高 (16M)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-col settings-col-wide">
+            <h3 class="settings-heading">音声・保存オプション</h3>
+            <label class="field">
+              <span class="field-label">ウインドウ / システム音声</span>
+              <select id="opt-audio-mode" class="select-input">
+                <option value="system" selected>システム音声を含める（Windows推奨）</option>
+                <option value="window">対象ウインドウの音声のみ（Chrome 141+）</option>
+                <option value="none">音声を含めない（映像のみ）</option>
+              </select>
+            </label>
+            <div class="check-list">
+              <label class="check-label">
+                <input id="opt-mic-audio" type="checkbox" />
+                <span>マイク音声をミックスする</span>
+              </label>
+              <label class="check-label">
+                <input id="opt-auto-download" type="checkbox" />
+                <span>撮影・録画完了時に自動ダウンロード</span>
+              </label>
+              <label class="check-label">
+                <input id="opt-rec-countdown" type="checkbox" />
+                <span>録画開始前に3秒カウントダウン</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Windows Hint -->
+      <div class="card tip-bar">
+        <strong>Windows での音声キャプチャーのヒント：</strong>
+        ウインドウ選択ダイアログ下部の<strong>「システム音声も共有する」</strong>（またはタブの音声共有）をオンにしてください。古い Edge / Chrome 等で「ウインドウ」タブに音声スイッチが表示されない場合は、<strong>「画面全体」タブ</strong>でシステム音声をオンにし、本アプリの<strong>「範囲指定」</strong>で対象ウインドウ部分だけを切り抜くと音声付きで録画できます。
+      </div>
+    </section>
+
+    <!-- Right Column: Capture History Gallery -->
+    <aside class="card gallery-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">キャプチャー履歴</h2>
+          <span id="gallery-count" class="count-badge">0</span>
+        </div>
+        <button id="btn-clear-all" type="button" class="btn btn-sm btn-ghost btn-ghost-danger" disabled>すべて削除</button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-tabs" role="tablist" aria-label="履歴フィルター">
+          <button type="button" role="tab" aria-selected="true" data-filter="all" class="filter-tab active">すべて</button>
+          <button type="button" role="tab" aria-selected="false" data-filter="image" class="filter-tab">画像</button>
+          <button type="button" role="tab" aria-selected="false" data-filter="video" class="filter-tab">動画</button>
+        </div>
+        <button id="btn-download-all" type="button" class="btn btn-sm btn-ghost" disabled title="表示中のアイテムを順番にダウンロード">一括保存</button>
+      </div>
+
+      <div id="gallery-list" class="gallery-list">
+        <div id="gallery-empty" class="gallery-empty">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <div>撮影した静止画や録画した動画がここに一覧表示されます。<br />クリックすると拡大表示・再生や保存ができます。</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span>すべての撮影・録画処理はお使いのブラウザ内で完結します。画像や動画データが外部サーバーに送信されることはありません。</span>
+      <span>対応ブラウザ: Google Chrome / Microsoft Edge</span>
+    </div>
+  </footer>
+
+  <!-- Lightbox Preview Modal -->
+  <div id="preview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div style="min-width: 0;">
+          <h3 id="modal-title" class="modal-title">プレビュー</h3>
+          <p id="modal-meta" class="modal-meta"></p>
+        </div>
+        <div class="action-group" style="flex-shrink: 0;">
+          <button id="btn-modal-copy" type="button" class="btn btn-sm btn-secondary hidden">画像をコピー</button>
+          <button id="btn-modal-download" type="button" class="btn btn-sm btn-primary">ダウンロード</button>
+          <button id="btn-modal-close" type="button" class="btn btn-icon btn-ghost" aria-label="閉じる">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- DOM References ----------
+      const el = {
+        statusDot: document.getElementById('status-dot'),
+        statusText: document.getElementById('status-text'),
+        btnTheme: document.getElementById('btn-theme'),
+        themeIconSun: document.getElementById('theme-icon-sun'),
+        themeIconMoon: document.getElementById('theme-icon-moon'),
+        themeLabel: document.getElementById('theme-label'),
+
+        envBanner: document.getElementById('env-banner'),
+        envBannerTitle: document.getElementById('env-banner-title'),
+        envBannerDesc: document.getElementById('env-banner-desc'),
+        btnBannerClose: document.getElementById('btn-banner-close'),
+
+        stageContainer: document.getElementById('stage-container'),
+        emptyState: document.getElementById('empty-state'),
+        liveVideo: document.getElementById('live-video'),
+        streamMeta: document.getElementById('stream-meta'),
+        audioMeterPill: document.getElementById('audio-meter-pill'),
+        audioMeterLabel: document.getElementById('audio-meter-label'),
+        audioMeterTrack: document.getElementById('audio-meter-track'),
+        audioMeterFill: document.getElementById('audio-meter-fill'),
+        audioAlertBar: document.getElementById('audio-alert-bar'),
+        btnReselectAudio: document.getElementById('btn-reselect-audio'),
+        btnDismissAudioAlert: document.getElementById('btn-dismiss-audio-alert'),
+        recBadge: document.getElementById('rec-badge'),
+        recDotIndicator: document.getElementById('rec-dot-indicator'),
+        recTimer: document.getElementById('rec-timer'),
+        recSize: document.getElementById('rec-size'),
+
+        cropLayer: document.getElementById('crop-layer'),
+        cropBox: document.getElementById('crop-box'),
+        cropDimsBadge: document.getElementById('crop-dims-badge'),
+        cropHint: document.getElementById('crop-hint'),
+        btnCropToggle: document.getElementById('btn-crop-toggle'),
+        cropBtnLabel: document.getElementById('crop-btn-label'),
+        btnCropReset: document.getElementById('btn-crop-reset'),
+
+        countdownOverlay: document.getElementById('countdown-overlay'),
+        countdownNumber: document.getElementById('countdown-number'),
+        countdownLabel: document.getElementById('countdown-label'),
+        btnCancelCountdown: document.getElementById('btn-cancel-countdown'),
+        shutterOverlay: document.getElementById('shutter-overlay'),
+
+        btnSelectWindowHero: document.getElementById('btn-select-window-hero'),
+        btnSelectWindow: document.getElementById('btn-select-window'),
+        selectWindowLabel: document.getElementById('select-window-label'),
+        btnStopSource: document.getElementById('btn-stop-source'),
+        btnSnap: document.getElementById('btn-snap'),
+        btnSnapCopy: document.getElementById('btn-snap-copy'),
+        btnRecord: document.getElementById('btn-record'),
+        btnRecordIcon: document.getElementById('btn-record-icon'),
+        btnRecordLabel: document.getElementById('btn-record-label'),
+        btnPause: document.getElementById('btn-pause'),
+        btnPauseLabel: document.getElementById('btn-pause-label'),
+
+        btnSettingsToggle: document.getElementById('btn-settings-toggle'),
+        settingsChevron: document.getElementById('settings-chevron'),
+        settingsBody: document.getElementById('settings-body'),
+        optImgFormat: document.getElementById('opt-img-format'),
+        optTimer: document.getElementById('opt-timer'),
+        optVidFormat: document.getElementById('opt-vid-format'),
+        optFps: document.getElementById('opt-fps'),
+        optBitrate: document.getElementById('opt-bitrate'),
+        optAudioMode: document.getElementById('opt-audio-mode'),
+        optMicAudio: document.getElementById('opt-mic-audio'),
+        optAutoDownload: document.getElementById('opt-auto-download'),
+        optRecCountdown: document.getElementById('opt-rec-countdown'),
+
+        galleryCount: document.getElementById('gallery-count'),
+        btnClearAll: document.getElementById('btn-clear-all'),
+        btnDownloadAll: document.getElementById('btn-download-all'),
+        galleryList: document.getElementById('gallery-list'),
+        galleryEmpty: document.getElementById('gallery-empty'),
+        filterTabs: document.querySelectorAll('.filter-tab'),
+
+        previewModal: document.getElementById('preview-modal'),
+        modalTitle: document.getElementById('modal-title'),
+        modalMeta: document.getElementById('modal-meta'),
+        modalBody: document.getElementById('modal-body'),
+        btnModalCopy: document.getElementById('btn-modal-copy'),
+        btnModalDownload: document.getElementById('btn-modal-download'),
+        btnModalClose: document.getElementById('btn-modal-close'),
+        toastContainer: document.getElementById('toast-container'),
+      };
+
+      // ---------- State ----------
+      const state = {
+        displayStream: null,
+        micStream: null,
+        audioContext: null,
+        audioNodes: [],
+        audioPumpEl: null,
+        meterAudioCtx: null,
+        meterNodes: [],
+        meterRafId: null,
+        mediaRecorder: null,
+        recordedChunks: [],
+        recordedBytes: 0,
+        isRecording: false,
+        isPaused: false,
+        recStartTime: 0,
+        recPausedAccum: 0,
+        recPauseStart: 0,
+        recTimerInterval: null,
+        cropCanvas: null,
+        cropRafId: null,
+        cropMode: false,
+        cropNorm: null,
+        draggingCrop: false,
+        dragStart: null,
+        countdownTimer: null,
+        captures: [],
+        activeFilter: 'all',
+        modalItem: null,
+      };
+
+      // ---------- Theme Management ----------
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        const isDark = theme === 'dark';
+        el.themeIconSun.classList.toggle('hidden', !isDark);
+        el.themeIconMoon.classList.toggle('hidden', isDark);
+        el.themeLabel.textContent = isDark ? 'ライト' : 'ダーク';
+      }
+
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem('wcs-theme');
+        } catch (_) {}
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved);
+        } else {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          applyTheme(prefersDark ? 'dark' : 'light');
+        }
+      }
+
+      el.btnTheme.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        const next = current === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+        try {
+          localStorage.setItem('wcs-theme', next);
+        } catch (_) {}
+      });
+
+      // ---------- Utilities ----------
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function formatDuration(ms) {
+        const totalSec = Math.max(0, ms / 1000);
+        const mins = Math.floor(totalSec / 60);
+        const secs = Math.floor(totalSec % 60);
+        const tenths = Math.floor((totalSec * 10) % 10);
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0') + '.' + tenths;
+      }
+
+      function formatTimestamp(date) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return (
+          date.getFullYear() +
+          pad(date.getMonth() + 1) +
+          pad(date.getDate()) +
+          '-' +
+          pad(date.getHours()) +
+          pad(date.getMinutes()) +
+          pad(date.getSeconds())
+        );
+      }
+
+      function getExtensionFromMime(mime) {
+        if (!mime) return 'bin';
+        if (mime.includes('png')) return 'png';
+        if (mime.includes('jpeg')) return 'jpg';
+        if (mime.includes('webp')) return 'webp';
+        if (mime.includes('mp4')) return 'mp4';
+        if (mime.includes('webm')) return 'webm';
+        return 'bin';
+      }
+
+      function showToast(message, tone = 'info') {
+        const toast = document.createElement('div');
+        toast.className = 'toast' + (tone === 'success' ? ' is-success' : tone === 'error' ? ' is-error' : '');
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(4px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 3200);
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function showEnvBanner(title, desc) {
+        if (title) el.envBannerTitle.textContent = title;
+        if (desc) el.envBannerDesc.textContent = desc;
+        el.envBanner.classList.remove('hidden');
+      }
+
+      // ---------- Environment & Codec Detection ----------
+      function checkEnvironment() {
+        if (!window.isSecureContext) {
+          showEnvBanner(
+            'HTTPS または localhost で開く必要があります',
+            'ブラウザのセキュリティ仕様により、画面キャプチャー機能は HTTPS URL、http://localhost、またはローカルHTMLファイル（file://）でのみ動作します。'
+          );
+        } else if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          showEnvBanner(
+            'お使いのブラウザは画面キャプチャーAPIに対応していません',
+            'Windows の最新版 Google Chrome または Microsoft Edge で開いてご利用ください。'
+          );
+        }
+      }
+
+      function initVideoFormats() {
+        const candidates = [
+          { mime: 'video/webm;codecs=vp9,opus', label: 'WebM (VP9 + Opus・音声安定・推奨)' },
+          { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', label: 'MP4 (H.264 + AAC・Windows互換)' },
+          { mime: 'video/mp4;codecs=avc1,opus', label: 'MP4 (H.264 + Opus)' },
+          { mime: 'video/webm;codecs=h264,opus', label: 'WebM (H.264 + Opus)' },
+          { mime: 'video/webm;codecs=vp8,opus', label: 'WebM (VP8 + Opus・軽量)' },
+          { mime: 'video/mp4', label: 'MP4 (自動コーデック)' },
+          { mime: 'video/webm', label: 'WebM (自動コーデック)' },
+        ];
+        el.optVidFormat.innerHTML = '';
+        let count = 0;
+        if (typeof MediaRecorder !== 'undefined') {
+          candidates.forEach((c) => {
+            if (MediaRecorder.isTypeSupported(c.mime)) {
+              const opt = document.createElement('option');
+              opt.value = c.mime;
+              opt.textContent = c.label;
+              el.optVidFormat.appendChild(opt);
+              count++;
+            }
+          });
+        }
+        if (count === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'ブラウザ既定フォーマット';
+          el.optVidFormat.appendChild(opt);
+        }
+      }
+
+      // ---------- Live Audio Level Meter ----------
+      function stopAudioMeter() {
+        if (state.meterRafId) {
+          cancelAnimationFrame(state.meterRafId);
+          state.meterRafId = null;
+        }
+        state.meterNodes = [];
+        if (state.meterAudioCtx) {
+          state.meterAudioCtx.close().catch(() => {});
+          state.meterAudioCtx = null;
+        }
+        el.audioMeterFill.style.width = '0%';
+      }
+
+      function startAudioMeter(stream) {
+        stopAudioMeter();
+        const audioTracks = stream ? stream.getAudioTracks().filter((t) => t.readyState === 'live') : [];
+        if (audioTracks.length === 0) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          const src = ctx.createMediaStreamSource(new MediaStream(audioTracks));
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.72;
+          src.connect(analyser);
+
+          state.meterAudioCtx = ctx;
+          state.meterNodes = [src, analyser];
+
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            if (!state.meterAudioCtx || !state.displayStream) return;
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / data.length);
+            const pct = Math.min(100, Math.round(rms * 320));
+            el.audioMeterFill.style.width = pct + '%';
+            state.meterRafId = requestAnimationFrame(tick);
+          };
+          state.meterRafId = requestAnimationFrame(tick);
+        } catch (_) {}
+      }
+
+      function updateAudioIndicator() {
+        const hasStream = Boolean(state.displayStream && state.displayStream.active);
+        if (!hasStream) {
+          el.audioMeterPill.classList.add('hidden');
+          el.audioAlertBar.classList.add('hidden');
+          return;
+        }
+        const liveAudioTracks = state.displayStream.getAudioTracks().filter((t) => t.readyState === 'live');
+        const hasAudio = liveAudioTracks.length > 0;
+        const wantAudio = el.optAudioMode.value !== 'none';
+
+        el.audioMeterPill.classList.remove('hidden');
+        if (hasAudio) {
+          el.audioMeterPill.classList.remove('is-missing');
+          el.audioMeterLabel.textContent = '音声入力中';
+          el.audioMeterTrack.classList.remove('hidden');
+          el.audioAlertBar.classList.add('hidden');
+        } else {
+          el.audioMeterPill.classList.add('is-missing');
+          el.audioMeterLabel.textContent = wantAudio ? '音声なし' : '映像のみ';
+          el.audioMeterTrack.classList.add('hidden');
+          el.audioAlertBar.classList.toggle('hidden', !wantAudio);
+        }
+      }
+
+      // ---------- UI Sync ----------
+      function updateUIState() {
+        const hasStream = Boolean(state.displayStream && state.displayStream.active);
+
+        el.emptyState.classList.toggle('hidden', hasStream);
+        el.liveVideo.classList.toggle('hidden', !hasStream);
+        el.btnStopSource.disabled = !hasStream;
+        el.btnSnap.disabled = !hasStream;
+        el.btnSnapCopy.disabled = !hasStream;
+        el.btnRecord.disabled = !hasStream;
+        el.btnCropToggle.disabled = !hasStream || state.isRecording;
+        el.selectWindowLabel.textContent = hasStream ? 'ウインドウ切替' : 'ウインドウ選択';
+
+        el.statusDot.className = 'status-dot';
+        if (!hasStream) {
+          el.streamMeta.classList.add('hidden');
+          el.statusText.textContent = '未接続';
+        } else if (state.isRecording) {
+          el.statusDot.classList.add(state.isPaused ? 'is-paused' : 'is-rec');
+          el.statusText.textContent = state.isPaused ? '録画一時停止' : '録画中';
+        } else {
+          el.statusDot.classList.add('is-live');
+          el.statusText.textContent = '共有中';
+        }
+
+        if (state.isRecording) {
+          el.recBadge.classList.remove('hidden');
+          el.btnRecord.classList.remove('btn-primary');
+          el.btnRecord.classList.add('btn-danger');
+          el.btnRecordIcon.classList.add('is-square');
+          el.btnRecordLabel.textContent = '録画停止';
+          el.btnPause.classList.remove('hidden');
+          el.btnPauseLabel.textContent = state.isPaused ? '再開' : '一時停止';
+          el.recDotIndicator.classList.toggle('pulsing', !state.isPaused);
+        } else {
+          el.recBadge.classList.add('hidden');
+          el.btnRecord.classList.add('btn-primary');
+          el.btnRecord.classList.remove('btn-danger');
+          el.btnRecordIcon.classList.remove('is-square');
+          el.btnRecordLabel.textContent = '録画開始';
+          el.btnPause.classList.add('hidden');
+        }
+
+        const showCropLayer = hasStream && (state.cropMode || Boolean(state.cropNorm));
+        el.cropLayer.classList.toggle('hidden', !showCropLayer);
+        el.cropLayer.classList.toggle('interactive', state.cropMode);
+        el.cropLayer.classList.toggle('passthrough', !state.cropMode);
+        el.cropHint.classList.toggle('hidden', !state.cropMode || Boolean(state.cropNorm));
+        el.cropBtnLabel.textContent = state.cropMode ? '範囲確定' : state.cropNorm ? '範囲変更' : '範囲指定';
+        el.btnCropReset.classList.toggle('hidden', !state.cropNorm || state.isRecording);
+        updateAudioIndicator();
+        renderCropOverlay();
+      }
+
+      function updateStreamMeta() {
+        if (!state.displayStream) return;
+        const vTrack = state.displayStream.getVideoTracks()[0];
+        if (!vTrack) return;
+        const settings = vTrack.getSettings ? vTrack.getSettings() : {};
+        const w = el.liveVideo.videoWidth || settings.width || 0;
+        const h = el.liveVideo.videoHeight || settings.height || 0;
+        const fps = settings.frameRate ? Math.round(settings.frameRate) + 'fps' : '';
+        const surfaceMap = { window: 'ウインドウ', monitor: '画面全体', browser: 'タブ' };
+        const surface = surfaceMap[settings.displaySurface] || '画面';
+        const hasAudio = state.displayStream.getAudioTracks().some((t) => t.readyState === 'live');
+        const parts = [surface];
+        if (w && h) parts.push(w + '×' + h);
+        if (fps) parts.push(fps);
+        parts.push(hasAudio ? '音声あり' : '音声なし');
+        if (state.cropNorm && w && h) {
+          parts.push('範囲 ' + Math.round(state.cropNorm.w * w) + '×' + Math.round(state.cropNorm.h * h));
+        }
+        el.streamMeta.textContent = parts.join(' · ');
+        el.streamMeta.classList.remove('hidden');
+      }
+
+      // ---------- Display Stream Control ----------
+      async function requestDisplayStream(fps, audioMode) {
+        const wantAudio = audioMode !== 'none';
+        const baseOptions = {
+          video: {
+            displaySurface: 'window',
+            frameRate: { ideal: fps, max: 60 },
+            cursor: 'always',
+          },
+          audio: wantAudio
+            ? {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false,
+                suppressLocalAudioPlayback: false,
+              }
+            : false,
+          preferCurrentTab: false,
+          selfBrowserSurface: 'exclude',
+          systemAudio: wantAudio ? 'include' : 'exclude',
+          windowAudio: wantAudio ? audioMode : 'exclude',
+        };
+
+        try {
+          return await navigator.mediaDevices.getDisplayMedia(baseOptions);
+        } catch (err) {
+          // Retry with simplified audio: true if browser rejects extended audio constraints
+          if (wantAudio && (err.name === 'TypeError' || err.name === 'OverconstrainedError')) {
+            return await navigator.mediaDevices.getDisplayMedia({
+              video: { displaySurface: 'window', frameRate: { ideal: fps, max: 60 } },
+              audio: true,
+              systemAudio: 'include',
+              windowAudio: audioMode,
+            });
+          }
+          throw err;
+        }
+      }
+
+      async function selectWindow() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          checkEnvironment();
+          showToast('getDisplayMedia API が利用できません', 'error');
+          return;
+        }
+
+        const fps = parseInt(el.optFps.value, 10) || 60;
+        const audioMode = el.optAudioMode.value;
+        const wantAudio = audioMode !== 'none';
+
+        try {
+          const newStream = await requestDisplayStream(fps, audioMode);
+
+          if (state.isRecording) {
+            await stopRecording();
+          }
+          cleanupDisplayStream();
+
+          state.displayStream = newStream;
+          state.cropNorm = null;
+          state.cropMode = false;
+          el.liveVideo.srcObject = newStream;
+          el.envBanner.classList.add('hidden');
+
+          const vTrack = newStream.getVideoTracks()[0];
+          if (vTrack) {
+            vTrack.addEventListener('ended', handleSourceEnded);
+          }
+
+          const aTracks = newStream.getAudioTracks();
+          aTracks.forEach((t) => {
+            t.enabled = true;
+            t.addEventListener('ended', () => {
+              stopAudioMeter();
+              updateStreamMeta();
+              updateAudioIndicator();
+            });
+          });
+
+          if (aTracks.length > 0) {
+            startAudioMeter(newStream);
+          }
+
+          el.liveVideo.onloadedmetadata = () => {
+            el.liveVideo.play().catch(() => {});
+            updateStreamMeta();
+            updateUIState();
+          };
+          el.liveVideo.onresize = () => {
+            updateStreamMeta();
+            renderCropOverlay();
+          };
+
+          updateUIState();
+          if (wantAudio && aTracks.length === 0) {
+            showToast('映像のみ共有されました。音声を入れるには下の案内をご確認ください', 'error');
+          } else if (aTracks.length > 0) {
+            showToast('音声付きでウインドウ共有を開始しました', 'success');
+          } else {
+            showToast('ウインドウの共有を開始しました', 'success');
+          }
+        } catch (err) {
+          const msg = String((err && err.message) || '');
+          if (
+            (err && err.name === 'SecurityError') ||
+            /permissions? policy|disallowed|feature policy/i.test(msg)
+          ) {
+            showEnvBanner(
+              'この埋め込み環境では画面キャプチャーが許可されていません',
+              '単独のブラウザタブで HTTPS URL またはローカルHTMLとして開いてご利用ください。'
+            );
+            showToast('画面キャプチャーの権限ポリシーでブロックされました', 'error');
+          } else if (err && err.name === 'NotAllowedError') {
+            showToast('ウインドウ選択をキャンセルしました');
+          } else {
+            showToast('キャプチャー開始に失敗しました: ' + msg, 'error');
+          }
+        }
+      }
+
+      function cleanupDisplayStream() {
+        stopAudioMeter();
+        if (state.displayStream) {
+          state.displayStream.getTracks().forEach((t) => t.stop());
+          state.displayStream = null;
+        }
+        el.liveVideo.srcObject = null;
+      }
+
+      async function handleSourceEnded() {
+        cancelCountdown();
+        if (state.isRecording) {
+          await stopRecording();
+        }
+        cleanupDisplayStream();
+        state.cropNorm = null;
+        state.cropMode = false;
+        updateUIState();
+        showToast('ウインドウ共有を終了しました');
+      }
+
+      // ---------- Crop Region Selection ----------
+      function getVideoRenderedRect() {
+        const box = el.liveVideo.getBoundingClientRect();
+        const stageBox = el.stageContainer.getBoundingClientRect();
+        const vw = el.liveVideo.videoWidth;
+        const vh = el.liveVideo.videoHeight;
+        if (!vw || !vh || !box.width || !box.height) return null;
+
+        const videoAspect = vw / vh;
+        const boxAspect = box.width / box.height;
+        let renderW, renderH, offsetX, offsetY;
+        if (videoAspect > boxAspect) {
+          renderW = box.width;
+          renderH = box.width / videoAspect;
+          offsetX = 0;
+          offsetY = (box.height - renderH) / 2;
+        } else {
+          renderH = box.height;
+          renderW = box.height * videoAspect;
+          offsetX = (box.width - renderW) / 2;
+          offsetY = 0;
+        }
+
+        return {
+          left: box.left + offsetX,
+          top: box.top + offsetY,
+          relLeft: box.left - stageBox.left + offsetX,
+          relTop: box.top - stageBox.top + offsetY,
+          width: renderW,
+          height: renderH,
+        };
+      }
+
+      function renderCropOverlay() {
+        if (!state.cropNorm || !state.displayStream) {
+          el.cropBox.classList.add('hidden');
+          return;
+        }
+        const vr = getVideoRenderedRect();
+        if (!vr) return;
+
+        el.cropBox.style.left = vr.relLeft + state.cropNorm.x * vr.width + 'px';
+        el.cropBox.style.top = vr.relTop + state.cropNorm.y * vr.height + 'px';
+        el.cropBox.style.width = state.cropNorm.w * vr.width + 'px';
+        el.cropBox.style.height = state.cropNorm.h * vr.height + 'px';
+        el.cropBox.classList.remove('hidden');
+
+        const pxW = Math.max(1, Math.round(state.cropNorm.w * el.liveVideo.videoWidth));
+        const pxH = Math.max(1, Math.round(state.cropNorm.h * el.liveVideo.videoHeight));
+        el.cropDimsBadge.textContent = pxW + ' × ' + pxH + ' px';
+      }
+
+      function getCropPixels() {
+        const vw = el.liveVideo.videoWidth;
+        const vh = el.liveVideo.videoHeight;
+        if (!state.cropNorm) {
+          return { sx: 0, sy: 0, sw: vw, sh: vh };
+        }
+        const sx = Math.max(0, Math.round(state.cropNorm.x * vw));
+        const sy = Math.max(0, Math.round(state.cropNorm.y * vh));
+        let sw = Math.max(16, Math.round(state.cropNorm.w * vw));
+        let sh = Math.max(16, Math.round(state.cropNorm.h * vh));
+        if (sx + sw > vw) sw = vw - sx;
+        if (sy + sh > vh) sh = vh - sy;
+        sw = sw - (sw % 2) || sw;
+        sh = sh - (sh % 2) || sh;
+        return { sx, sy, sw, sh };
+      }
+
+      el.cropLayer.addEventListener('pointerdown', (e) => {
+        if (!state.cropMode) return;
+        const vr = getVideoRenderedRect();
+        if (!vr) return;
+        const nx = Math.min(1, Math.max(0, (e.clientX - vr.left) / vr.width));
+        const ny = Math.min(1, Math.max(0, (e.clientY - vr.top) / vr.height));
+        state.draggingCrop = true;
+        state.dragStart = { x: nx, y: ny };
+        state.cropNorm = { x: nx, y: ny, w: 0.01, h: 0.01 };
+        el.cropLayer.setPointerCapture(e.pointerId);
+        renderCropOverlay();
+      });
+
+      el.cropLayer.addEventListener('pointermove', (e) => {
+        if (!state.draggingCrop || !state.dragStart) return;
+        const vr = getVideoRenderedRect();
+        if (!vr) return;
+        const nx = Math.min(1, Math.max(0, (e.clientX - vr.left) / vr.width));
+        const ny = Math.min(1, Math.max(0, (e.clientY - vr.top) / vr.height));
+        const x = Math.min(state.dragStart.x, nx);
+        const y = Math.min(state.dragStart.y, ny);
+        const w = Math.max(0.02, Math.abs(nx - state.dragStart.x));
+        const h = Math.max(0.02, Math.abs(ny - state.dragStart.y));
+        state.cropNorm = { x, y, w: Math.min(w, 1 - x), h: Math.min(h, 1 - y) };
+        renderCropOverlay();
+      });
+
+      el.cropLayer.addEventListener('pointerup', () => {
+        if (!state.draggingCrop) return;
+        state.draggingCrop = false;
+        if (state.cropNorm && (state.cropNorm.w < 0.03 || state.cropNorm.h < 0.03)) {
+          state.cropNorm = null;
+        }
+        updateStreamMeta();
+        updateUIState();
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.cropNorm) renderCropOverlay();
+      });
+
+      // ---------- Countdown ----------
+      function runCountdown(seconds, labelText, onDone) {
+        cancelCountdown();
+        if (!seconds || seconds <= 0) {
+          onDone();
+          return;
+        }
+        let remaining = seconds;
+        el.countdownNumber.textContent = String(remaining);
+        el.countdownLabel.textContent = labelText;
+        el.countdownOverlay.classList.remove('hidden');
+
+        state.countdownTimer = setInterval(() => {
+          remaining--;
+          if (remaining <= 0) {
+            cancelCountdown();
+            onDone();
+          } else {
+            el.countdownNumber.textContent = String(remaining);
+          }
+        }, 1000);
+      }
+
+      function cancelCountdown() {
+        if (state.countdownTimer) {
+          clearInterval(state.countdownTimer);
+          state.countdownTimer = null;
+        }
+        el.countdownOverlay.classList.add('hidden');
+      }
+
+      // ---------- Still Image Capture ----------
+      function flashShutter() {
+        el.shutterOverlay.classList.remove('hidden', 'shutter-flash');
+        void el.shutterOverlay.offsetWidth;
+        el.shutterOverlay.classList.add('shutter-flash');
+        setTimeout(() => {
+          el.shutterOverlay.classList.add('hidden');
+          el.shutterOverlay.classList.remove('shutter-flash');
+        }, 280);
+      }
+
+      async function captureImage(copyToClipboard = false) {
+        if (!state.displayStream || !el.liveVideo.videoWidth) {
+          showToast('先にウインドウを選択してください', 'error');
+          return;
+        }
+
+        const { sx, sy, sw, sh } = getCropPixels();
+        const canvas = document.createElement('canvas');
+        canvas.width = sw;
+        canvas.height = sh;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(el.liveVideo, sx, sy, sw, sh, 0, 0, sw, sh);
+
+        flashShutter();
+
+        const mime = copyToClipboard ? 'image/png' : el.optImgFormat.value;
+        const quality = mime === 'image/png' ? undefined : 0.92;
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
+
+        if (!blob) {
+          showToast('画像の生成に失敗しました', 'error');
+          return;
+        }
+
+        const now = new Date();
+        const ext = getExtensionFromMime(mime);
+        const filename = 'capture-' + formatTimestamp(now) + '.' + ext;
+        const url = URL.createObjectURL(blob);
+
+        addCaptureItem({
+          id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          type: 'image',
+          url,
+          blob,
+          filename,
+          width: sw,
+          height: sh,
+          size: blob.size,
+          durationMs: 0,
+          mime,
+          createdAt: now,
+        });
+
+        if (copyToClipboard) {
+          await copyImageBlobToClipboard(blob);
+        } else if (el.optAutoDownload.checked) {
+          triggerDownload(url, filename);
+          showToast('静止画を撮影して保存しました (' + sw + '×' + sh + ')', 'success');
+        } else {
+          showToast('静止画を撮影しました (' + sw + '×' + sh + ')', 'success');
+        }
+      }
+
+      async function copyImageBlobToClipboard(blob) {
+        try {
+          if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+            throw new Error('クリップボードAPI非対応');
+          }
+          let pngBlob = blob;
+          if (blob.type !== 'image/png') {
+            const bmp = await createImageBitmap(blob);
+            const c = document.createElement('canvas');
+            c.width = bmp.width;
+            c.height = bmp.height;
+            c.getContext('2d').drawImage(bmp, 0, 0);
+            pngBlob = await new Promise((res) => c.toBlob(res, 'image/png'));
+          }
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+          showToast('クリップボードにコピーしました (Ctrl+V で貼り付け可能)', 'success');
+        } catch (_) {
+          showToast('コピーに失敗しました。ダウンロードをご利用ください', 'error');
+        }
+      }
+
+      // ---------- Video Recording ----------
+      async function buildRecordingStream() {
+        const fps = parseInt(el.optFps.value, 10) || 60;
+        let videoTracks = [];
+
+        if (state.cropNorm) {
+          const { sx, sy, sw, sh } = getCropPixels();
+          const canvas = document.createElement('canvas');
+          canvas.width = sw;
+          canvas.height = sh;
+          const ctx = canvas.getContext('2d');
+          state.cropCanvas = canvas;
+
+          const drawFrame = () => {
+            if (!state.isRecording) return;
+            if (!state.isPaused && el.liveVideo.readyState >= 2) {
+              ctx.drawImage(el.liveVideo, sx, sy, sw, sh, 0, 0, sw, sh);
+            }
+            state.cropRafId = requestAnimationFrame(drawFrame);
+          };
+          state.cropRafId = requestAnimationFrame(drawFrame);
+          videoTracks = canvas.captureStream(fps).getVideoTracks();
+        } else {
+          videoTracks = state.displayStream.getVideoTracks().filter((t) => t.readyState === 'live');
+        }
+
+        const sysAudioTracks = state.displayStream
+          .getAudioTracks()
+          .filter((t) => t.readyState === 'live');
+        sysAudioTracks.forEach((t) => {
+          t.enabled = true;
+        });
+
+        let finalAudioTracks = [];
+
+        if (el.optMicAudio.checked) {
+          try {
+            state.micStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              },
+            });
+          } catch (_) {
+            showToast('マイクの取得に失敗したため、マイクなしで録画します', 'error');
+            state.micStream = null;
+          }
+        }
+
+        const micTracks = state.micStream
+          ? state.micStream.getAudioTracks().filter((t) => t.readyState === 'live')
+          : [];
+        micTracks.forEach((t) => {
+          t.enabled = true;
+        });
+
+        if (sysAudioTracks.length > 0 && micTracks.length > 0) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') {
+            await ctx.resume();
+          }
+          const dest = ctx.createMediaStreamDestination();
+          const sysStream = new MediaStream(sysAudioTracks);
+          const micOnlyStream = new MediaStream(micTracks);
+
+          // Keep muted audio element attached so Chromium keeps pulling frames from display audio track
+          const pump = document.createElement('audio');
+          pump.muted = true;
+          pump.srcObject = sysStream;
+          pump.play().catch(() => {});
+          state.audioPumpEl = pump;
+
+          const sysSource = ctx.createMediaStreamSource(sysStream);
+          const micSource = ctx.createMediaStreamSource(micOnlyStream);
+          const sysGain = ctx.createGain();
+          const micGain = ctx.createGain();
+          sysGain.gain.value = 1.0;
+          micGain.gain.value = 1.0;
+
+          sysSource.connect(sysGain).connect(dest);
+          micSource.connect(micGain).connect(dest);
+
+          // Retain strong references so nodes are never garbage collected mid-recording
+          state.audioContext = ctx;
+          state.audioNodes = [sysSource, micSource, sysGain, micGain, dest];
+          finalAudioTracks = dest.stream.getAudioTracks();
+        } else if (micTracks.length > 0) {
+          finalAudioTracks = micTracks;
+        } else if (sysAudioTracks.length > 0) {
+          finalAudioTracks = sysAudioTracks;
+        }
+
+        return new MediaStream([...videoTracks, ...finalAudioTracks]);
+      }
+
+      function createMediaRecorderWithFallback(stream, preferredMime, videoBitsPerSecond, hasAudio) {
+        const candidates = [];
+        if (preferredMime) candidates.push(preferredMime);
+        if (hasAudio) {
+          candidates.push(
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+            'video/webm',
+            'video/mp4'
+          );
+        } else {
+          if (preferredMime && preferredMime.includes(',')) {
+            candidates.push(preferredMime.split(',')[0]);
+          }
+          candidates.push('video/webm', 'video/mp4');
+        }
+
+        const tried = new Set();
+        for (const mime of candidates) {
+          if (!mime || tried.has(mime)) continue;
+          tried.add(mime);
+          if (!MediaRecorder.isTypeSupported(mime)) continue;
+          try {
+            const opts = { mimeType: mime, videoBitsPerSecond };
+            if (hasAudio) opts.audioBitsPerSecond = 128000;
+            return new MediaRecorder(stream, opts);
+          } catch (_) {}
+        }
+
+        try {
+          const fallbackOpts = { videoBitsPerSecond };
+          if (hasAudio) fallbackOpts.audioBitsPerSecond = 128000;
+          return new MediaRecorder(stream, fallbackOpts);
+        } catch (_) {
+          return new MediaRecorder(stream);
+        }
+      }
+
+      async function startRecording() {
+        if (!state.displayStream || state.isRecording) return;
+        if (typeof MediaRecorder === 'undefined') {
+          showToast('このブラウザは録画機能に対応していません', 'error');
+          return;
+        }
+
+        state.cropMode = false;
+        state.isRecording = true;
+        state.isPaused = false;
+        state.recordedChunks = [];
+        state.recordedBytes = 0;
+
+        const streamToRecord = await buildRecordingStream();
+        const hasAudio = streamToRecord.getAudioTracks().length > 0;
+        const selectedMime = el.optVidFormat.value;
+        const bitrate = parseInt(el.optBitrate.value, 10) || 8000000;
+
+        let recorder;
+        try {
+          recorder = createMediaRecorderWithFallback(streamToRecord, selectedMime, bitrate, hasAudio);
+        } catch (err) {
+          cleanupRecordingResources();
+          state.isRecording = false;
+          updateUIState();
+          showToast('録画の初期化に失敗しました: ' + ((err && err.message) || err), 'error');
+          return;
+        }
+
+        state.mediaRecorder = recorder;
+        const { sw, sh } = getCropPixels();
+        const finalMime = recorder.mimeType || selectedMime || 'video/webm';
+
+        recorder.onerror = (ev) => {
+          const errMsg = (ev && ev.error && ev.error.message) || 'エンコードエラー';
+          showToast('録画エラーが発生しました（' + errMsg + '）。動画フォーマットを WebM に変更してお試しください', 'error');
+          cleanupRecordingResources();
+          state.isRecording = false;
+          state.isPaused = false;
+          updateUIState();
+        };
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            state.recordedChunks.push(e.data);
+            state.recordedBytes += e.data.size;
+            el.recSize.textContent = formatBytes(state.recordedBytes);
+          }
+        };
+
+        recorder.onstop = () => {
+          const durationMs = getElapsedRecordingMs();
+          cleanupRecordingResources();
+
+          if (state.recordedChunks.length > 0) {
+            const blob = new Blob(state.recordedChunks, { type: finalMime });
+            const now = new Date();
+            const ext = getExtensionFromMime(finalMime);
+            const filename = 'recording-' + formatTimestamp(now) + '.' + ext;
+            const url = URL.createObjectURL(blob);
+
+            addCaptureItem({
+              id: 'vid-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+              type: 'video',
+              url,
+              blob,
+              filename,
+              width: sw,
+              height: sh,
+              size: blob.size,
+              durationMs,
+              hasAudio,
+              mime: finalMime,
+              createdAt: now,
+            });
+
+            const audioNote = hasAudio ? '音声あり' : '無音';
+            if (el.optAutoDownload.checked) {
+              triggerDownload(url, filename);
+              showToast('録画を完了して保存しました (' + formatDuration(durationMs) + ' · ' + audioNote + ')', 'success');
+            } else {
+              showToast('録画を完了しました (' + formatDuration(durationMs) + ' · ' + audioNote + ')', 'success');
+            }
+          }
+
+          state.recordedChunks = [];
+          state.isRecording = false;
+          state.isPaused = false;
+          updateUIState();
+        };
+
+        state.recStartTime = performance.now();
+        state.recPausedAccum = 0;
+        state.recPauseStart = 0;
+        el.recTimer.textContent = '00:00.0';
+        el.recSize.textContent = '0.0 MB';
+
+        state.recTimerInterval = setInterval(() => {
+          if (!state.isPaused) {
+            el.recTimer.textContent = formatDuration(getElapsedRecordingMs());
+          }
+        }, 100);
+
+        recorder.start(500);
+        updateUIState();
+        showToast(hasAudio ? '音声付きで録画を開始しました' : '映像のみで録画を開始しました（音声なし）', hasAudio ? 'success' : 'info');
+      }
+
+      function getElapsedRecordingMs() {
+        const now = state.isPaused ? state.recPauseStart : performance.now();
+        return Math.max(0, now - state.recStartTime - state.recPausedAccum);
+      }
+
+      function togglePauseRecording() {
+        if (!state.mediaRecorder || !state.isRecording) return;
+        if (!state.isPaused && state.mediaRecorder.state === 'recording') {
+          state.mediaRecorder.pause();
+          state.isPaused = true;
+          state.recPauseStart = performance.now();
+          showToast('録画を一時停止しました');
+        } else if (state.isPaused && state.mediaRecorder.state === 'paused') {
+          state.recPausedAccum += performance.now() - state.recPauseStart;
+          state.mediaRecorder.resume();
+          state.isPaused = false;
+          showToast('録画を再開しました', 'success');
+        }
+        updateUIState();
+      }
+
+      function stopRecording() {
+        return new Promise((resolve) => {
+          if (!state.mediaRecorder || state.mediaRecorder.state === 'inactive') {
+            cleanupRecordingResources();
+            state.isRecording = false;
+            state.isPaused = false;
+            updateUIState();
+            resolve();
+            return;
+          }
+          const prevOnStop = state.mediaRecorder.onstop;
+          state.mediaRecorder.onstop = (ev) => {
+            if (prevOnStop) prevOnStop(ev);
+            resolve();
+          };
+          state.mediaRecorder.stop();
+        });
+      }
+
+      function cleanupRecordingResources() {
+        if (state.recTimerInterval) {
+          clearInterval(state.recTimerInterval);
+          state.recTimerInterval = null;
+        }
+        if (state.cropRafId) {
+          cancelAnimationFrame(state.cropRafId);
+          state.cropRafId = null;
+        }
+        state.cropCanvas = null;
+        if (state.audioPumpEl) {
+          state.audioPumpEl.pause();
+          state.audioPumpEl.srcObject = null;
+          state.audioPumpEl = null;
+        }
+        state.audioNodes = [];
+        if (state.micStream) {
+          state.micStream.getTracks().forEach((t) => t.stop());
+          state.micStream = null;
+        }
+        if (state.audioContext) {
+          state.audioContext.close().catch(() => {});
+          state.audioContext = null;
+        }
+      }
+
+      // ---------- Gallery ----------
+      function getFilteredCaptures() {
+        return state.captures.filter((item) => state.activeFilter === 'all' || item.type === state.activeFilter);
+      }
+
+      function addCaptureItem(item) {
+        state.captures.unshift(item);
+        renderGallery();
+      }
+
+      function deleteCaptureItem(id) {
+        const idx = state.captures.findIndex((c) => c.id === id);
+        if (idx === -1) return;
+        const [removed] = state.captures.splice(idx, 1);
+        URL.revokeObjectURL(removed.url);
+        if (state.modalItem && state.modalItem.id === id) {
+          closePreviewModal();
+        }
+        renderGallery();
+      }
+
+      function clearAllCaptures() {
+        state.captures.forEach((c) => URL.revokeObjectURL(c.url));
+        state.captures = [];
+        closePreviewModal();
+        renderGallery();
+        showToast('履歴をすべて削除しました');
+      }
+
+      function downloadAllVisible() {
+        const items = getFilteredCaptures();
+        if (items.length === 0) return;
+        items.forEach((item, idx) => {
+          setTimeout(() => triggerDownload(item.url, item.filename), idx * 180);
+        });
+        showToast(items.length + ' 件のファイルをダウンロードします', 'success');
+      }
+
+      function renderGallery() {
+        const filtered = getFilteredCaptures();
+        el.galleryCount.textContent = String(state.captures.length);
+        el.btnClearAll.disabled = state.captures.length === 0;
+        el.btnDownloadAll.disabled = filtered.length === 0;
+
+        Array.from(el.galleryList.children).forEach((child) => {
+          if (child.id !== 'gallery-empty') child.remove();
+        });
+
+        el.galleryEmpty.classList.toggle('hidden', filtered.length > 0);
+        if (filtered.length === 0) return;
+
+        filtered.forEach((item) => {
+          const card = document.createElement('div');
+          card.className = 'capture-item';
+
+          const thumbBtn = document.createElement('button');
+          thumbBtn.type = 'button';
+          thumbBtn.className = 'capture-thumb-btn';
+          thumbBtn.addEventListener('click', () => openPreviewModal(item));
+
+          if (item.type === 'image') {
+            const img = document.createElement('img');
+            img.src = item.url;
+            img.alt = item.filename;
+            thumbBtn.appendChild(img);
+          } else {
+            const vid = document.createElement('video');
+            vid.src = item.url;
+            vid.muted = true;
+            vid.playsInline = true;
+            vid.preload = 'metadata';
+            thumbBtn.appendChild(vid);
+
+            const durBadge = document.createElement('span');
+            durBadge.className = 'thumb-badge bottom-right';
+            durBadge.textContent = formatDuration(item.durationMs);
+            thumbBtn.appendChild(durBadge);
+          }
+
+          const extBadge = document.createElement('span');
+          extBadge.className = 'thumb-badge top-left';
+          extBadge.textContent = getExtensionFromMime(item.mime);
+          thumbBtn.appendChild(extBadge);
+          card.appendChild(thumbBtn);
+
+          const metaRow = document.createElement('div');
+          metaRow.className = 'capture-meta-row';
+
+          const info = document.createElement('div');
+          info.className = 'capture-info';
+          const nameEl = document.createElement('p');
+          nameEl.className = 'capture-name';
+          nameEl.textContent = item.filename;
+          const subEl = document.createElement('p');
+          subEl.className = 'capture-sub';
+          const audioTag = item.type === 'video' ? (item.hasAudio ? ' · 音声あり' : ' · 無音') : '';
+          subEl.textContent = item.width + '×' + item.height + ' · ' + formatBytes(item.size) + audioTag;
+          info.appendChild(nameEl);
+          info.appendChild(subEl);
+
+          const actions = document.createElement('div');
+          actions.className = 'capture-actions';
+
+          if (item.type === 'image') {
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'btn btn-icon';
+            copyBtn.title = 'クリップボードにコピー';
+            copyBtn.innerHTML =
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+            copyBtn.addEventListener('click', () => copyImageBlobToClipboard(item.blob));
+            actions.appendChild(copyBtn);
+          }
+
+          const dlBtn = document.createElement('button');
+          dlBtn.type = 'button';
+          dlBtn.className = 'btn btn-icon';
+          dlBtn.title = 'ダウンロード';
+          dlBtn.innerHTML =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+          dlBtn.addEventListener('click', () => triggerDownload(item.url, item.filename));
+          actions.appendChild(dlBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-icon btn-ghost-danger';
+          delBtn.title = '削除';
+          delBtn.innerHTML =
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
+          delBtn.addEventListener('click', () => deleteCaptureItem(item.id));
+          actions.appendChild(delBtn);
+
+          metaRow.appendChild(info);
+          metaRow.appendChild(actions);
+          card.appendChild(metaRow);
+          el.galleryList.appendChild(card);
+        });
+      }
+
+      // ---------- Lightbox Modal ----------
+      function openPreviewModal(item) {
+        state.modalItem = item;
+        el.modalTitle.textContent = item.filename;
+        const extra =
+          item.type === 'video'
+            ? ' · ' + formatDuration(item.durationMs) + (item.hasAudio ? ' · 音声あり' : ' · 無音')
+            : '';
+        el.modalMeta.textContent = item.width + '×' + item.height + ' · ' + formatBytes(item.size) + extra;
+        el.btnModalCopy.classList.toggle('hidden', item.type !== 'image');
+
+        el.modalBody.innerHTML = '';
+        if (item.type === 'image') {
+          const img = document.createElement('img');
+          img.src = item.url;
+          img.alt = item.filename;
+          el.modalBody.appendChild(img);
+        } else {
+          const vid = document.createElement('video');
+          vid.src = item.url;
+          vid.controls = true;
+          vid.autoplay = true;
+          vid.muted = false;
+          vid.volume = 1.0;
+          el.modalBody.appendChild(vid);
+        }
+
+        el.previewModal.classList.remove('hidden');
+      }
+
+      function closePreviewModal() {
+        state.modalItem = null;
+        el.modalBody.innerHTML = '';
+        el.previewModal.classList.add('hidden');
+      }
+
+      // ---------- Events ----------
+      el.btnSelectWindowHero.addEventListener('click', selectWindow);
+      el.btnSelectWindow.addEventListener('click', selectWindow);
+      el.btnReselectAudio.addEventListener('click', selectWindow);
+      el.btnDismissAudioAlert.addEventListener('click', () => el.audioAlertBar.classList.add('hidden'));
+      el.optAudioMode.addEventListener('change', () => {
+        if (state.displayStream && state.displayStream.active) {
+          showToast('音声設定の変更は「ウインドウ切替」で選び直すと反映されます');
+          updateAudioIndicator();
+        }
+      });
+      el.btnStopSource.addEventListener('click', handleSourceEnded);
+
+      el.btnSnap.addEventListener('click', () => {
+        const delay = parseInt(el.optTimer.value, 10) || 0;
+        runCountdown(delay, '静止画を撮影します… 対象ウインドウを表示してください', () => captureImage(false));
+      });
+
+      el.btnSnapCopy.addEventListener('click', () => {
+        const delay = parseInt(el.optTimer.value, 10) || 0;
+        runCountdown(delay, '撮影してクリップボードにコピーします…', () => captureImage(true));
+      });
+
+      el.btnRecord.addEventListener('click', () => {
+        if (state.isRecording) {
+          stopRecording();
+        } else {
+          const delay = el.optRecCountdown.checked ? 3 : 0;
+          runCountdown(delay, '録画を開始します… 対象ウインドウを表示してください', () => startRecording());
+        }
+      });
+
+      el.btnPause.addEventListener('click', togglePauseRecording);
+      el.btnCancelCountdown.addEventListener('click', cancelCountdown);
+
+      el.btnCropToggle.addEventListener('click', () => {
+        if (!state.displayStream || state.isRecording) return;
+        state.cropMode = !state.cropMode;
+        updateUIState();
+      });
+
+      el.btnCropReset.addEventListener('click', () => {
+        state.cropNorm = null;
+        state.cropMode = false;
+        updateStreamMeta();
+        updateUIState();
+        showToast('範囲指定を解除しました');
+      });
+
+      el.btnSettingsToggle.addEventListener('click', () => {
+        if (window.innerWidth > 640) return;
+        const collapsed = el.settingsBody.classList.toggle('mobile-collapsed');
+        el.settingsChevron.textContent = collapsed ? '開く' : '閉じる';
+      });
+
+      el.filterTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          state.activeFilter = tab.dataset.filter;
+          el.filterTabs.forEach((t) => {
+            const active = t === tab;
+            t.classList.toggle('active', active);
+            t.setAttribute('aria-selected', String(active));
+          });
+          renderGallery();
+        });
+      });
+
+      el.btnClearAll.addEventListener('click', clearAllCaptures);
+      el.btnDownloadAll.addEventListener('click', downloadAllVisible);
+      el.btnBannerClose.addEventListener('click', () => el.envBanner.classList.add('hidden'));
+
+      el.btnModalClose.addEventListener('click', closePreviewModal);
+      el.previewModal.addEventListener('click', (e) => {
+        if (e.target === el.previewModal) closePreviewModal();
+      });
+      el.btnModalDownload.addEventListener('click', () => {
+        if (state.modalItem) triggerDownload(state.modalItem.url, state.modalItem.filename);
+      });
+      el.btnModalCopy.addEventListener('click', () => {
+        if (state.modalItem && state.modalItem.type === 'image') {
+          copyImageBlobToClipboard(state.modalItem.blob);
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        if (e.key === 'Escape') {
+          if (!el.previewModal.classList.contains('hidden')) {
+            closePreviewModal();
+          } else if (state.countdownTimer) {
+            cancelCountdown();
+          } else if (state.cropMode) {
+            state.cropMode = false;
+            updateUIState();
+          }
+          return;
+        }
+
+        if (!state.displayStream) return;
+        const k = e.key.toLowerCase();
+        if (k === 's') {
+          e.preventDefault();
+          el.btnSnap.click();
+        } else if (k === 'c') {
+          e.preventDefault();
+          el.btnSnapCopy.click();
+        } else if (k === 'r') {
+          e.preventDefault();
+          el.btnRecord.click();
+        } else if (k === 'p' && state.isRecording) {
+          e.preventDefault();
+          togglePauseRecording();
+        }
+      });
+
+      window.addEventListener('beforeunload', (e) => {
+        if (state.isRecording) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      });
+
+      // ---------- Init ----------
+      initTheme();
+      checkEnvironment();
+      initVideoFormats();
+      updateUIState();
+    })();
+  </script>
+</body>
+</html>
